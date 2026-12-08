@@ -5,6 +5,15 @@ export default function UsingYourOwnUi() {
     <main>
       <h1>Using your own UI</h1>
 
+      <h2>Complete flow</h2>
+      <ul>
+        <li>
+          <Link href="/using-your-own-ui/complete-flow">
+            Sign-in with every authentication error handled
+          </Link>
+        </li>
+      </ul>
+
       <h2>Sign-up</h2>
       <ul>
         <li>
