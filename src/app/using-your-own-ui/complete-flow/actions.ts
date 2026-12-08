@@ -15,7 +15,7 @@ import {
   clientId,
   messageFrom,
   readPending,
-  stepFromError,
+  nextStep,
   workos,
   writePending,
   withError,
@@ -166,8 +166,8 @@ export async function continueFlow(state: FlowState, formData: FormData): Promis
       );
     }
 
-    // After an OAuth or SSO redirect, the callback route stores its result in the pending
-    // cookie. The page submits this intent once to turn that result into the next screen.
+    // After an OAuth or SSO redirect, the callback route stores its result with the pending
+    // sign-in. The page submits this intent once to turn that result into the next screen.
     case 'resume': {
       const { redirectResult } = await readPending();
       if (!redirectResult) return state;
@@ -176,7 +176,7 @@ export async function continueFlow(state: FlowState, formData: FormData): Promis
         return redirectResult.signedIn;
       }
       if ('error' in redirectResult) {
-        const next = await stepFromError(redirectResult.error);
+        const next = await nextStep(redirectResult.error, { step: 'sign-in' });
         if (next) return next;
         await clearPending();
         return {

@@ -23,9 +23,10 @@ export const clientId = process.env.WORKOS_CLIENT_ID || '';
 export const BASE_PATH = '/using-your-own-ui/complete-flow';
 export const REDIRECT_URI = `http://localhost:3000${BASE_PATH}/callback`;
 
-// Values the client must never see live in an HTTP-only cookie instead of the page. The pending
-// authentication token is effectively a half-finished sign-in, so it is kept on the server side
-// of the browser and only read back by the server actions and route handlers.
+// The pending authentication token is effectively a half-finished sign-in, so it never goes to the
+// browser. It is kept on the server, and the browser only gets a random ID for it in an HTTP-only
+// cookie. Because the browser never supplies the data itself, a forged cookie cannot make the
+// server act on someone else's behalf.
 const PENDING_COOKIE = 'authkit-example-pending';
 export const STATE_COOKIE = 'authkit-example-oauth-state';
 
@@ -107,23 +108,45 @@ type Pending = {
   redirectResult?: { error: ErrorData } | { signedIn: SignedInState } | { message: string };
 };
 
-export async function readPending(): Promise<Pending> {
-  const value = (await cookies()).get(PENDING_COOKIE)?.value;
-  if (!value) return {};
+// This example keeps pending sign-ins in memory, which works for a single server process such as
+// `next dev` or `next start`. In production, use your database or a shared cache (such as Redis)
+// so every server instance can read them.
+const PENDING_TTL_MS = cookieOptions.maxAge * 1000;
+const MAX_PENDING = 10_000;
+const globalStore = globalThis as typeof globalThis & {
+  authkitExamplePending?: Map<string, { pending: Pending; expiresAt: number }>;
+};
+// Stored on `globalThis` so route handlers and server actions share one store in development.
+const pendingStore = (globalStore.authkitExamplePending ??= new Map());
 
-  try {
-    return JSON.parse(value);
-  } catch {
-    return {};
-  }
+export async function readPending(): Promise<Pending> {
+  const id = (await cookies()).get(PENDING_COOKIE)?.value;
+  const entry = id ? pendingStore.get(id) : undefined;
+  if (!entry || entry.expiresAt < Date.now()) return {};
+  return entry.pending;
 }
 
 export async function writePending(pending: Pending) {
-  (await cookies()).set(PENDING_COOKIE, JSON.stringify(pending), cookieOptions);
+  const cookieStore = await cookies();
+  const previousId = cookieStore.get(PENDING_COOKIE)?.value;
+  if (previousId) pendingStore.delete(previousId);
+
+  // Drop expired entries, and the oldest ones if the store is somehow still full.
+  const now = Date.now();
+  for (const [key, entry] of pendingStore) {
+    if (entry.expiresAt < now || pendingStore.size >= MAX_PENDING) pendingStore.delete(key);
+  }
+
+  const id = crypto.randomUUID();
+  pendingStore.set(id, { pending, expiresAt: now + PENDING_TTL_MS });
+  cookieStore.set(PENDING_COOKIE, id, cookieOptions);
 }
 
 export async function clearPending() {
-  (await cookies()).delete({ name: PENDING_COOKIE, path: BASE_PATH });
+  const cookieStore = await cookies();
+  const id = cookieStore.get(PENDING_COOKIE)?.value;
+  if (id) pendingStore.delete(id);
+  cookieStore.delete({ name: PENDING_COOKIE, path: BASE_PATH });
 }
 
 // Pull the error body out of whatever the SDK threw. Authentication errors that use `code`
@@ -140,7 +163,7 @@ export function errorData(error: unknown): ErrorData | null {
   return null;
 }
 
-// Keep only what `stepFromError` needs, so a redirect result fits comfortably in a cookie.
+// Keep only what `stepFromError` needs from a callback result.
 export function trimErrorData(data: ErrorData): ErrorData {
   return {
     code: data.code,
@@ -303,8 +326,19 @@ export async function authenticate(
     return signedIn(response);
   } catch (error) {
     const data = errorData(error);
-    const next = data ? await stepFromError(data) : null;
-    return next ?? withError(current, messageFrom(error));
+    return (data && (await nextStep(data, current))) ?? withError(current, messageFrom(error));
+  }
+}
+
+// `stepFromError` can call WorkOS itself (to enroll or challenge an MFA factor). If that call
+// fails, for example because of a network error or a rate limit, stay on the current screen with
+// an error so the user can try again instead of the action failing.
+export async function nextStep(data: ErrorData, current: FlowState): Promise<FlowState | null> {
+  try {
+    return await stepFromError(data);
+  } catch (error) {
+    console.error('[example] Could not prepare the next sign-in step:', error);
+    return withError(current, messageFrom(error));
   }
 }
 

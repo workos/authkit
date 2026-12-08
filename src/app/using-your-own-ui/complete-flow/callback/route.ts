@@ -16,7 +16,7 @@ import {
 //
 // The authorization code exchange can fail with the same authentication errors as any other
 // method (for example `email_verification_required`, `mfa_challenge` or
-// `organization_selection_required`). The result is stored in the pending cookie and the page
+// `organization_selection_required`). The result is stored with the pending sign-in and the page
 // picks it up, so OAuth and SSO users go through exactly the same screens as everyone else.
 
 export async function GET(request: NextRequest) {

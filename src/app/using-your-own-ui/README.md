@@ -45,8 +45,9 @@ The files are split so that you only need to restyle the screens:
   the file to skin.
 - [`actions.ts`](./complete-flow/actions.ts) has one server action that completes each step.
 - [`flow.ts`](./complete-flow/flow.ts) maps each authentication error to its screen. The pending
-  authentication token from the error stays in an HTTP-only cookie and is never sent to the
-  browser.
+  authentication token from the error stays on the server and is never sent to the browser; the
+  browser only gets a random ID for it in an HTTP-only cookie. The example keeps pending sign-ins
+  in memory, so use your database or a shared cache in production.
 - [`authorize`](./complete-flow/authorize/route.ts) and [`callback`](./complete-flow/callback/route.ts)
   start and finish OAuth and SSO sign-ins. Errors from the callback go through the same screens.
 
