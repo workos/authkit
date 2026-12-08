@@ -17,6 +17,7 @@ There are two ways to use AuthKit and this repository contains examples for both
   This is the fastest way to add authentication to your app with AuthKit and WorkOS User Management. It includes a fully themeable hosted UI that handles all of your authentication flows. When you're ready to go to production you can point it to a custom domain (`auth.yourapp.com`) to match your application.
 - [Using your own custom UI](./src/app/using-your-own-ui)
   Use all of the features of AuthKit, but build out the UI yourself in your own codebase by integrating directly with the headless WorkOS User Management APIs. Your authentication UI will be self-hosted in your application.
+  Start with the [complete sign-in flow](./src/app/using-your-own-ui/complete-flow), which handles every [authentication error](https://workos.com/docs/reference/authkit/authentication-errors) (email verification, MFA, organization selection, SSO required, and more) so you only need to style the screens.
 
 ## Prerequisites
 
@@ -49,6 +50,10 @@ You will need a [WorkOS account](https://dashboard.workos.com/signup).
 
    ```bash
    http://localhost:3000/using-your-own-ui/sign-in/sso/callback
+   ```
+
+   ```bash
+   http://localhost:3000/using-your-own-ui/complete-flow/callback
    ```
 
    ```bash

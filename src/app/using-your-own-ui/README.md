@@ -16,6 +16,56 @@ For the Google OAuth and Microsoft OAuth examples, WorkOS provides demo app cred
 
 ## Examples
 
+### Complete sign-in flow
+
+- [Complete sign-in flow](./complete-flow/complete-flow.tsx)
+
+The examples below each show one API call. A real sign-in screen also has to handle the
+[authentication errors](https://workos.com/docs/reference/authkit/authentication-errors) that any
+of those calls can return, such as when the user must verify their email, enroll in or complete
+MFA, pick an organization, or sign in through their organization's SSO connection.
+
+The complete flow puts it all together: it signs users in with email + password, Magic Auth,
+OAuth, or SSO, and handles every authentication error by moving to the right screen.
+
+| Authentication error                           | Screen                                                              |
+| ---------------------------------------------- | ------------------------------------------------------------------- |
+| `email_verification_required`                  | Enter the code WorkOS emailed to the user                           |
+| `mfa_enrollment`                               | Scan a TOTP QR code, then enter a code from the authenticator app   |
+| `mfa_challenge`                                | Enter a code from the authenticator app                             |
+| `organization_selection_required`              | Choose one of the user's organizations                              |
+| `sso_required`                                 | Continue with one of the organization's SSO connections             |
+| `organization_authentication_methods_required` | Choose one of the sign-in methods the organization allows           |
+| `radar_email_challenge`                        | Enter the code WorkOS emailed to the user                           |
+| `radar_sms_challenge`                          | Enter a phone number, then the code sent to it                      |
+
+The files are split so that you only need to restyle the screens:
+
+- [`complete-flow.tsx`](./complete-flow/complete-flow.tsx) renders one screen per step. This is
+  the file to skin.
+- [`actions.ts`](./complete-flow/actions.ts) has one server action that completes each step.
+- [`flow.ts`](./complete-flow/flow.ts) maps each authentication error to its screen. The pending
+  authentication token from the error stays in an HTTP-only cookie and is never sent to the
+  browser.
+- [`authorize`](./complete-flow/authorize/route.ts) and [`callback`](./complete-flow/callback/route.ts)
+  start and finish OAuth and SSO sign-ins. Errors from the callback go through the same screens.
+
+To try it, add this redirect in your WorkOS dashboard:
+
+```bash
+http://localhost:3000/using-your-own-ui/complete-flow/callback
+```
+
+Then turn on the features you want to see in your WorkOS dashboard. For example, require email
+verification or MFA under **Authentication**, add the user to more than one organization to see
+organization selection, or require SSO for an organization's domain. If your environment does not
+send the email verification email for you, send the code yourself as described in the
+[email verification error](https://workos.com/docs/reference/authkit/authentication-errors)
+reference. Radar challenges only appear in environments that have Radar for User Management.
+
+On success, the example shows the signed-in user. In your application, create the session at that
+point instead; see the comment in `authenticate()` in [`flow.ts`](./complete-flow/flow.ts).
+
 ### Sign-up
 
 - [Email + Password](./sign-up/email-password/page.tsx)
